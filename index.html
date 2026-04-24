@@ -10,3 +10,75 @@
     <p>This is a starting point for your HTML project.</p>
 </body>
 </html>
+<script>
+const express = require('express');
+const http = require('http');
+const { Server } = require("socket.io");
+const path = require('path');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+let players = {};
+let coins = [];
+
+// Generate initial coins
+for (let i = 0; i < 50; i++) {
+    coins.push({ id: i, x: Math.random() * 2000, y: Math.random() * 2000 });
+}
+
+io.on('connection', (socket) => {
+    console.log('a user connected:', socket.id);
+
+    // Initialize player
+    players[socket.id] = {
+        x: Math.random() * 1000,
+        y: Math.random() * 1000,
+        color: `hsl(${Math.random() * 360}, 70%, 50%)`,
+        score: 0,
+        size: 20,
+        id: socket.id
+    };
+
+    socket.emit('init', { id: socket.id, players, coins });
+    io.emit('updatePlayers', players);
+
+    // Handle movement
+    socket.on('move', (data) => {
+        if (players[socket.id]) {
+            players[socket.id].x = data.x;
+            players[socket.id].y = data.y;
+            io.emit('updatePlayers', players);
+        }
+    });
+
+    // Handle sword swing/attack
+    socket.on('swing', (data) => {
+        // Simple collision detection for sword
+        Object.values(players).forEach(player => {
+            if (player.id !== socket.id) {
+                let dx = player.x - data.x;
+                let dy = player.y - data.y;
+                let dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < 50) { // Sword reach
+                    // Player hit logic: 
+                    // 1. Reduce health
+                    // 2. Increase killer score
+                }
+            }
+        });
+    });
+
+    socket.on('disconnect', () => {
+        delete players[socket.id];
+        io.emit('updatePlayers', players);
+    });
+});
+
+server.listen(3000, () => {
+    console.log('Server listening on *:3000');
+});
+ 
